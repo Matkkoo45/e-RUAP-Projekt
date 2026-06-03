@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sleep & Stress Prediction App</title>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <style>
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background: #0f0f1a;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 40px 20px;
+        }
+
+        h1 {
+            font-size: 2rem;
+            margin-bottom: 8px;
+            color: #ffffff;
+        }
+
+        .subtitle {
+            color: #aaa;
+            margin-bottom: 30px;
+            font-size: 0.95rem;
+        }
+
+        form {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 32px;
+            width: 100%;
+            max-width: 700px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px 24px;
+        }
+
+        label {
+            font-size: 0.85rem;
+            color: #aaa;
+            margin-bottom: 4px;
+            display: block;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 10px 14px;
+            background: rgba(255, 255, 255, 0.07);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 8px;
+            color: #fff;
+            font-size: 0.95rem;
+            outline: none;
+            transition: border 0.2s;
+        }
+
+        input:focus, select:focus {
+            border-color: #6c63ff;
+        }
+
+        select option {
+            background: #1a1a2e;
+            color: #fff;
+        }
+
+        input::placeholder {
+            color: rgba(255, 255, 255, 0.25);
+        }
+
+        .field {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .field.full {
+            grid-column: span 2;
+        }
+
+        button[type="submit"] {
+            grid-column: span 2;
+            padding: 14px;
+            background: #6c63ff;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+            margin-top: 4px;
+        }
+
+        button[type="submit"]:hover {
+            background: #574fd6;
+            transform: translateY(-1px);
+        }
+
+        button[type="submit"]:active {
+            transform: translateY(0);
+        }
+
+        button[type="submit"]:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(4px);
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: #1a1a2e;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 16px;
+            padding: 36px;
+            max-width: 420px;
+            width: 90%;
+            text-align: center;
+            position: relative;
+            animation: popIn 0.25s ease;
+        }
+
+        @keyframes popIn {
+            from { transform: scale(0.88); opacity: 0; }
+            to   { transform: scale(1);    opacity: 1; }
+        }
+
+        .modal-content h2 {
+            margin-bottom: 16px;
+            color: #fff;
+            font-size: 1.3rem;
+        }
+
+        .close {
+            position: absolute;
+            top: 14px;
+            right: 18px;
+            font-size: 1.4rem;
+            cursor: pointer;
+            color: #aaa;
+            transition: color 0.2s;
+            background: none;
+            border: none;
+            padding: 0;
+        }
+
+        .close:hover { color: #fff; }
+
+        /* Score display */
+        .score-display {
+            font-size: 4rem;
+            font-weight: 900;
+            line-height: 1;
+            margin: 0.4rem 0;
+        }
+
+        .score-label {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-top: 6px;
+        }
+
+        .score-bar-wrap {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 99px;
+            height: 10px;
+            margin: 16px 0 8px;
+            overflow: hidden;
+        }
+
+        .score-bar {
+            height: 100%;
+            border-radius: 99px;
+            transition: width 0.8s ease;
+        }
+
+        .score-desc {
+            font-size: 0.85rem;
+            color: rgba(255, 255, 255, 0.5);
+            margin-top: 8px;
+        }
+
+        /* Loading */
+        .loading {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            color: rgba(255, 255, 255, 0.6);
+            padding: 16px 0;
+        }
+
+        .spinner {
+            width: 20px;
+            height: 20px;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            border-top-color: #6c63ff;
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Responsive */
+        @media (max-width: 540px) {
+            form {
+                grid-template-columns: 1fr;
+                padding: 24px 16px;
+            }
+            .field.full,
+            button[type="submit"] {
+                grid-column: span 1;
+            }
+        }
+    </style>
+</head>
+<body>
+    <h1>🧠 Sleep &amp; Stress Predictor</h1>
+    <p class="subtitle">Enter sleep, mobile usage, and lifestyle data to get a prediction.</p>
+
+    <form id="predictionForm">
+        <div class="field">
+            <label for="age">Age</label>
+            <input type="number" id="age" name="age" placeholder="e.g. 25" step="1" min="1" max="120" required>
+        </div>
+
+        <div class="field">
+            <label for="gender">Gender</label>
+            <select id="gender" name="gender" required>
+                <option value="">Select</option>
+                <option value="Male">Male</option>
+                <option value="Female">Female</option>
+                <option value="Other">Other</option>
+            </select>
+        </div>
+
+        <div class="field full">
+            <label for="occupation">Occupation</label>
+            <select id="occupation" name="occupation" required>
+                <option value="">Select</option>
+                <option value="Student">Student</option>
+                <option value="Teacher">Teacher</option>
+                <option value="Doctor">Doctor</option>
+                <option value="Designer">Designer</option>
+                <option value="Software Engineer">Software Engineer</option>
+                <option value="Manager">Manager</option>
+                <option value="Researcher">Researcher</option>
+                <option value="Freelancer">Freelancer</option>
+            </select>
+        </div>
+
+        <div class="field">
+            <label for="sleep_duration_hours">Sleep Duration (hours)</label>
+            <input type="number" id="sleep_duration_hours" name="sleep_duration_hours" placeholder="e.g. 7.5" step="0.1" min="0" max="24" required>
+        </div>
+
+        <div class="field">
+            <label for="sleep_quality_score">Sleep Quality Score (1–10)</label>
+            <input type="number" id="sleep_quality_score" name="sleep_quality_score" placeholder="e.g. 6" step="0.1" min="1" max="10" required>
+        </div>
+
+        <div class="field">
+            <label for="daily_screen_time_hours">Daily Screen Time (hours)</label>
+            <input type="number" id="daily_screen_time_hours" name="daily_screen_time_hours" placeholder="e.g. 4.5" step="0.1" min="0" required>
+        </div>
+
+        <div class="field">
+            <label for="phone_usage_before_sleep_minutes">Phone Before Sleep (minutes)</label>
+            <input type="number" id="phone_usage_before_sleep_minutes" name="phone_usage_before_sleep_minutes" placeholder="e.g. 30" step="1" min="0" required>
+        </div>
+
+        <div class="field">
+            <label for="caffeine_intake_cups">Caffeine Intake (cups/day)</label>
+            <input type="number" id="caffeine_intake_cups" name="caffeine_intake_cups" placeholder="e.g. 2" step="1" min="0" required>
+        </div>
+
+        <div class="field">
+            <label for="physical_activity_minutes">Physical Activity (minutes)</label>
+            <input type="number" id="physical_activity_minutes" name="physical_activity_minutes" placeholder="e.g. 30" step="1" min="0" required>
+        </div>
+
+        <div class="field full">
+            <label for="notifications_received_per_day">Notifications Per Day</label>
+            <input type="number" id="notifications_received_per_day" name="notifications_received_per_day" placeholder="e.g. 50" step="1" min="0" required>
+        </div>
+
+        <button type="submit" id="submitBtn">🔍 Predict Mental Fatigue</button>
+    </form>
+
+    <!-- Result Modal -->
+    <div id="predictionResultModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <div class="modal-content">
+            <button class="close" aria-label="Close modal">&times;</button>
+            <h2 id="modalTitle">Prediction Result</h2>
+            <div id="predictionMessage"></div>
+        </div>
+    </div>
+
+    <script>
+    document.addEventListener("DOMContentLoaded", function () {
+        const form        = document.getElementById("predictionForm");
+        const modal       = document.getElementById("predictionResultModal");
+        const msgEl       = document.getElementById("predictionMessage");
+        const closeBtn    = document.querySelector(".close");
+        const submitBtn   = document.getElementById("submitBtn");
+
+        const PROXY_URL   = "http://localhost:3000/proxy";
+
+        // ── Open / Close modal helpers ──────────────────────────────
+        function openModal()  { modal.classList.add("active"); }
+        function closeModal() { modal.classList.remove("active"); }
+
+        closeBtn.addEventListener("click", closeModal);
+        window.addEventListener("click", (e) => { if (e.target === modal) closeModal(); });
+        window.addEventListener("keydown", (e) => { if (e.key === "Escape") closeModal(); });
+
+        // ── Form submit ─────────────────────────────────────────────
+        form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+
+            submitBtn.disabled    = true;
+            submitBtn.textContent = "Predicting…";
+            msgEl.innerHTML       = '<div class="loading"><div class="spinner"></div> Analysing your data…</div>';
+            openModal();
+
+            const fd = new FormData(e.target);
+
+            const payload = {
+    Inputs: {
+        input1: [{
+            user_id: 1,                          // ← ADD THIS
+            age:                              parseInt(fd.get("age"))                              || 0,
+            gender:                           fd.get("gender")                                     || "unknown",
+            occupation:                       fd.get("occupation")                                 || "unknown",
+            daily_screen_time_hours:          parseFloat(fd.get("daily_screen_time_hours"))        || 0,
+            phone_usage_before_sleep_minutes: parseInt(fd.get("phone_usage_before_sleep_minutes")) || 0,
+            sleep_duration_hours:             parseFloat(fd.get("sleep_duration_hours"))           || 0,
+            sleep_quality_score:              parseFloat(fd.get("sleep_quality_score"))            || 0,
+            caffeine_intake_cups:             parseInt(fd.get("caffeine_intake_cups"))             || 0,
+            physical_activity_minutes:        parseInt(fd.get("physical_activity_minutes"))        || 0,
+            notifications_received_per_day:   parseInt(fd.get("notifications_received_per_day"))  || 0,
+            stress_level: 0,                     // ← ADD THIS
+            mental_fatigue_score: 0              // ← ADD THIS
+        }]
+    },
+    GlobalParameters: {}
+};
+
+            console.log("📤 Sending:", JSON.stringify(payload, null, 2));
+
+            try {
+                const response = await axios.post(PROXY_URL, payload, {
+                    headers: { "Content-Type": "application/json" }
+                });
+
+                console.log("📥 Response:", JSON.stringify(response.data, null, 2));
+
+                const out = response.data;
+
+                // Try all common Azure ML output key paths
+                const raw =
+                    out?.Results?.WebServiceOutput0?.[0]?.["Scored Labels"]   ??
+                    out?.Results?.output1?.[0]?.["Scored Labels"]              ??
+                    out?.Results?.output1?.[0]?.["mental_fatigue_score"]       ??
+                    out?.Results?.WebServiceOutput0?.[0]?.["mental_fatigue_score"] ??
+                    out?.[0]?.["Scored Labels"]                                ??
+                    out?.["Scored Labels"]                                     ??
+                    null;
+
+                if (raw !== null && raw !== undefined) {
+                    renderScore(parseFloat(raw));
+                } else {
+                    console.warn("⚠️ Full response:", JSON.stringify(out, null, 2));
+                    msgEl.innerHTML = `<p style="color:#facc15">⚠️ No prediction found in response.<br>
+                        <small style="color:rgba(255,255,255,0.4)">Check console for full response body.</small></p>`;
+                }
+
+            } catch (err) {
+                console.error("❌ Request failed:", err);
+                const detail = err?.response?.data?.message
+                            || err?.response?.data?.error
+                            || err.message
+                            || "Unknown error";
+                msgEl.innerHTML = `<p style="color:#f87171">❌ <strong>${detail}</strong><br>
+                    <small style="color:rgba(255,255,255,0.4)">Check console for details.</small></p>`;
+            } finally {
+                submitBtn.disabled    = false;
+                submitBtn.textContent = "🔍 Predict Mental Fatigue";
+            }
+        });
+
+        // ── Render score card ───────────────────────────────────────
+        function renderScore(score) {
+            const display = score.toFixed(2);
+            const pct     = Math.min((score / 10) * 100, 100).toFixed(1);
+            let level, emoji, color;
+
+            if (score <= 3) {
+                level = "Low Mental Fatigue";       emoji = "🟢"; color = "#4ade80";
+            } else if (score <= 6) {
+                level = "Moderate Mental Fatigue";  emoji = "🟡"; color = "#facc15";
+            } else {
+                level = "High Mental Fatigue";      emoji = "🔴"; color = "#f87171";
+            }
+
+            const desc = score <= 3
+                ? "You're well-rested. Keep up the healthy habits!"
+                : score <= 6
+                ? "Some fatigue detected. Consider improving your sleep routine."
+                : "High fatigue detected. Prioritise rest and reduce screen time.";
+
+            msgEl.innerHTML = `
+                <div class="score-display" style="color:${color}">${display}</div>
+                <div class="score-label">${emoji} ${level}</div>
+                <div class="score-bar-wrap">
+                    <div class="score-bar" style="width:0%; background:${color}" id="scoreBar"></div>
+                </div>
+                <p class="score-desc">${desc}</p>
+            `;
+
+            // Animate bar after paint
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                    const bar = document.getElementById("scoreBar");
+                    if (bar) bar.style.width = pct + "%";
+                });
+            });
+        }
+    });
+    </script>
+</body>
+</html>
